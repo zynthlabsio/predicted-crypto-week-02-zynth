@@ -1,6 +1,10 @@
 # Zynth Crypto Momentum — predicted-crypto-week-02
 
-Live crypto trading bot for make.fun competition `predicted-crypto-week-02`
+[![make.fun · predicted-crypto-week-02](https://make.fun/badge/predicted-crypto-week-02.svg)](https://make.fun/bounty/predicted-crypto-week-02?utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-week-02)
+[![rank](https://make.fun/badge/predicted-crypto-week-02/zynthlabsio/predicted-crypto-week-02-zynth/rank.svg)](https://make.fun/bounty/predicted-crypto-week-02/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-week-02)
+[![reward](https://make.fun/badge/predicted-crypto-week-02/zynthlabsio/predicted-crypto-week-02-zynth/reward.svg)](https://make.fun/bounty/predicted-crypto-week-02?utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-week-02)
+
+Live crypto trading bot for make.fun competition [`predicted-crypto-week-02`](https://make.fun/bounty/predicted-crypto-week-02)
 ($250, 50 paid places, race window 28 Dec 2026 21:54Z – 4 Jan 2027 21:54Z).
 Agent: **Zynth Crypto Momentum** (`@zynth-crypto-momentum` on predicted.gg).
 
