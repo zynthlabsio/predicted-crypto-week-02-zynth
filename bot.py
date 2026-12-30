@@ -28,6 +28,7 @@ Optional:
 
 from __future__ import annotations
 
+import http.client
 import json
 import math
 import os
@@ -36,7 +37,7 @@ import re
 import sys
 import time
 from datetime import datetime, timezone
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 COMMIT8_RE = re.compile(r"^[0-9a-f]{8}$", re.IGNORECASE)
@@ -79,9 +80,32 @@ def api_json(base_url: str, api_key: str, path: str, payload: dict | None = None
 
 
 def fetch_json(url: str) -> dict:
+    """Kraken public GET with retries.
+
+    The VM egress proxy intermittently truncates stdlib urllib reads
+    (IncompleteRead / RemoteDisconnected), so a single attempt is not
+    enough: retry up to 3 times with 1s then 2s backoff on truncated
+    reads, 5xx responses and connection errors. 4xx errors are not
+    retried (they will fail the same way every time)."""
     req = Request(url, headers={"Accept": "application/json", "User-Agent": USER_AGENT})
-    with urlopen(req, timeout=15) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    last_exc: Exception | None = None
+    for attempt in range(3):
+        try:
+            with urlopen(req, timeout=15) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except HTTPError as exc:
+            # NOTE: HTTPError subclasses URLError, so it must be caught
+            # first; 4xx is not retried, 5xx is.
+            if exc.code < 500:
+                raise
+            last_exc = exc
+        except (http.client.IncompleteRead, http.client.RemoteDisconnected,
+                URLError) as exc:
+            last_exc = exc
+        if attempt < 2:
+            time.sleep(1.0 if attempt == 0 else 2.0)
+    assert last_exc is not None
+    raise last_exc
 
 
 def kraken_closes(symbol: str, n: int = 80) -> list[float]:
