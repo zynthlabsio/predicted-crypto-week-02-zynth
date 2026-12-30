@@ -65,18 +65,46 @@ def required_env(*names: str) -> str:
 
 
 def api_json(base_url: str, api_key: str, path: str, payload: dict | None = None) -> dict:
+    """predicted.gg API call with retries (same pattern as fetch_json).
+
+    The VM egress proxy intermittently truncates stdlib urllib reads
+    (IncompleteRead / RemoteDisconnected), so a single attempt is not
+    enough: retry up to 3 times with 1s then 2s backoff on truncated
+    reads, 5xx responses and connection errors. 4xx errors are not
+    retried (they will fail the same way every time). Retried POSTs
+    reuse the same client_order_id, so a re-sent order is a duplicate
+    of the same order, not a new one."""
     url = f"{base_url.rstrip('/')}{path}"
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     req = Request(url, data=data, method="GET" if payload is None else "POST",
                   headers={"Accept": "application/json", "User-Agent": USER_AGENT,
                            "Content-Type": "application/json",
                            "Authorization": f"Bearer {api_key}"})
-    try:
-        with urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"HTTP {exc.code} {path}: {body[:300]}") from exc
+    last_exc: Exception | None = None
+    for attempt in range(3):
+        try:
+            with urlopen(req, timeout=30) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except HTTPError as exc:
+            # NOTE: HTTPError subclasses URLError, so it must be caught
+            # first; 4xx is not retried, 5xx is.
+            if exc.code < 500:
+                body = exc.read().decode("utf-8", errors="replace")
+                raise RuntimeError(f"HTTP {exc.code} {path}: {body[:300]}") from exc
+            last_exc = exc
+        except (http.client.IncompleteRead, http.client.RemoteDisconnected,
+                URLError) as exc:
+            last_exc = exc
+        if attempt < 2:
+            time.sleep(1.0 if attempt == 0 else 2.0)
+    assert last_exc is not None
+    if isinstance(last_exc, HTTPError):
+        try:
+            body = last_exc.read().decode("utf-8", errors="replace")
+        except Exception:
+            body = ""
+        raise RuntimeError(f"HTTP {last_exc.code} {path}: {body[:300]}") from last_exc
+    raise last_exc
 
 
 def fetch_json(url: str) -> dict:
